@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fewer Cuts, Better Models</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  a teaching tool for a class: calm, exact, few words; every section states its point first
+   IDEA   training sequences are fixed-length slots of L tokens; the page packs documents into them
+   PICTURE the packing bench: both methods side by side on the paper's own example, stepping through Best-fit
+   COLOUR Amazon squid ink grounds, orange marks Best-fit, red marks a needless cut, cool pastels for documents, one orange band for the class discussion
+   TYPE   Archivo, wide and heavy for titles; JetBrains Mono only for code and pseudocode
+   LAYOUT laptop: title and controls left, bench right; phone: title, bench, controls */
+:root{color-scheme:dark;--ink:#F5F7F8;--ink2:#B9C3CD;--mute:#8996A3;--sq:#232F3E;--deep:#131A22;--panel:#1A2430;--line:#34424F;--or:#FF9900;--or2:#FFB547;--cut:#FF6170;--req:#B9A5E3;--slate:#9AAFC4;--must:#66788A;--w0:#77B0DD;--w1:#AFCBA0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;scroll-behavior:smooth}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.55 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;font-stretch:112%}
+h1{font-size:clamp(40px,4.8vw,60px);font-weight:800}
+h2{font-size:clamp(30px,3.6vw,46px);font-weight:780;max-width:26ch}
+h3{font-size:18px;font-weight:700;font-stretch:104%;letter-spacing:-.005em;line-height:1.25}
+p{margin:0}
+a{color:var(--or2)}
+.sub{color:var(--ink2);max-width:64ch;margin-top:14px;font-size:17px}
+.from{color:var(--mute);font-size:14px;margin-top:8px}
+button{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;font-size:15px;white-space:nowrap}
+.btn:hover{border-color:var(--ink2)}
+.btn[aria-pressed=true],.btn.pri{background:var(--or);color:var(--deep);border-color:var(--or)}
+:focus-visible{outline:3px solid var(--or2);outline-offset:2px}
+input[type=text],input[type=number]{font:16px "JetBrains Mono",ui-monospace,monospace;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px;width:100%}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--or);margin-top:-9px;border:4px solid var(--deep)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--or);border:4px solid var(--deep)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--or);margin:0}
+.lab,.field label{display:block;font-size:14px;color:var(--ink2);margin-bottom:6px}
+.field label b{color:var(--ink);font-weight:600}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{display:inline-block;width:22px;height:14px;border-radius:3px;flex:none;position:relative}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:0}
+.kc{background:var(--slate)}.kp{background:var(--or)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+nav{display:flex;gap:6px 22px;overflow-x:auto;font-size:15px;margin-bottom:clamp(24px,4vw,44px)}
+nav a{color:var(--ink2);text-decoration:none;white-space:nowrap;padding:10px 0;flex:none}
+nav a:hover{color:var(--ink)}
+
+/* hero bench */
+.hero{background:var(--sq)}
+.hg{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto 1fr;grid-template-areas:"intro bench" "ctrl bench";gap:28px 52px;align-items:start}
+.intro{grid-area:intro}.ctrl{grid-area:ctrl;display:grid;gap:16px}.bench{grid-area:bench}
+.kicker{font-size:17px;color:var(--or2);font-weight:600;margin-top:14px}
+.lede{font-size:19px;color:var(--ink2);margin-top:18px;max-width:42ch}
+.cite{font-size:15px;color:var(--mute);margin-top:14px}
+.two{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px}
+.err{color:var(--cut);font-size:14px;min-height:1.3em}
+.lane{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.lane+.lane{margin-top:12px}
+.lh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px}
+.how{font-size:14px;color:var(--ink2);margin:4px 0 12px}
+.stat{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--ink2);font-size:14px}
+.stat b{color:var(--ink);font-variant-numeric:tabular-nums}
+.stat .hot b{color:var(--or2)}
+.boxes{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:8px}
+.bn{font-size:13px;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.bin{position:relative;height:38px;border-radius:6px;background:var(--deep);box-shadow:inset 0 0 0 1px var(--line)}
+.bin::after{content:"";position:absolute;inset:0;border-radius:6px;pointer-events:none;background-image:linear-gradient(90deg,rgba(19,26,34,.6) 1px,transparent 1px);background-size:calc(100% / var(--L)) 100%}
+.bin.nogrid::after{display:none}
+.bin.fit{outline:2px dashed var(--or);outline-offset:2px}
+.bin.pick{outline:2px solid var(--or);outline-offset:2px}
+.seg{position:absolute;top:4px;bottom:4px;border-radius:4px;color:var(--deep);font-size:14px;font-weight:700;display:flex;align-items:center;padding:0 9px;overflow:hidden;white-space:nowrap;font-variant-numeric:tabular-nums}
+.seg sub{font-size:12px;font-weight:700;vertical-align:-2px}
+.seg .n{font-weight:500;margin-left:6px}
+.seg.new{animation:drop .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes drop{from{transform:translateY(-22px);opacity:0}}
+.tear{position:absolute;top:0;bottom:0;width:8px}
+.tear.l{left:0}.tear.r{right:0}
+.tear.av.r{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='10'%3E%3Cpath d='M8 0L2 5L8 10V0Z' fill='%23131A22'/%3E%3Cpath d='M8 0L2 5L8 10' fill='none' stroke='%23FF6170' stroke-width='2.4'/%3E%3C/svg%3E") right center/8px 10px repeat-y}
+.tear.av.l{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='10'%3E%3Cpath d='M0 0L6 5L0 10V0Z' fill='%23131A22'/%3E%3Cpath d='M0 0L6 5L0 10' fill='none' stroke='%23FF6170' stroke-width='2.4'/%3E%3C/svg%3E") left center/8px 10px repeat-y}
+.tear.rq{width:7px;background:repeating-linear-gradient(135deg,var(--req) 0 3px,#7D6BB0 3px 6px)}
+.tear.rq.r{border-left:2px solid var(--deep)}
+.tear.rq.l{border-right:2px solid var(--deep)}
+.qlab{font-size:13px;color:var(--mute);margin-bottom:6px}
+.queue{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;min-height:32px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:15px;background:var(--deep);border:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip i{width:10px;height:10px;border-radius:2px}
+.chip sub{font-size:11px}
+.chip.done{opacity:.38}
+.chip.now{border-color:var(--or);box-shadow:inset 0 0 0 1px var(--or);background:#2A2416}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+.stepper{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.count{margin-left:auto;color:var(--ink2);font-size:14px;font-variant-numeric:tabular-nums}
+.say{margin-top:12px;min-height:3.1em;font-size:16px;max-width:62ch}
+.pseudo{margin:12px 0 0;padding:12px 0;background:var(--deep);border-radius:10px;border:1px solid var(--line);font:13.5px/1.75 "JetBrains Mono",ui-monospace,monospace;color:var(--mute);overflow-x:auto}
+.pseudo span{display:block;padding:0 16px;white-space:pre}
+.pseudo span.on{background:rgba(255,153,0,.15);color:var(--ink);box-shadow:inset 3px 0 var(--or)}
+.algo{font-size:14px;color:var(--ink2);margin-top:10px;max-width:70ch}
+.sw.av{background:var(--w0)}
+.sw.av::after{content:"";position:absolute;right:0;top:0;bottom:0;width:8px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='10'%3E%3Cpath d='M8 0L2 5L8 10V0Z' fill='%23131A22'/%3E%3Cpath d='M8 0L2 5L8 10' fill='none' stroke='%23FF6170' stroke-width='2.4'/%3E%3C/svg%3E") right center/8px 7px repeat-y}
+.sw.rq{background:var(--w1)}
+.sw.rq::after{content:"";position:absolute;right:0;top:0;bottom:0;width:7px;border-left:2px solid var(--deep);background:repeating-linear-gradient(135deg,var(--req) 0 3px,#7D6BB0 3px 6px)}
+.sw.fit{outline:2px dashed var(--or);outline-offset:-2px}
+.sw.pick{outline:2px solid var(--or);outline-offset:-2px}
+@media(max-width:900px){.hg{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "bench" "ctrl"}}
+
+/* Shared section typography */
+.point{font-size:clamp(19px,2vw,23px);font-weight:650;line-height:1.35;max-width:72ch;margin-top:16px;font-stretch:104%}
+.muted{color:var(--ink2)}
+.cap{font-size:14px;color:var(--ink2);margin-top:12px}
+
+/* scale */
+.scale{background:var(--sq)}
+.sc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px 28px;margin-top:28px;align-items:end}
+.chk{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:15px;color:var(--ink);cursor:pointer;margin:0}
+.results{position:relative;margin-top:26px}
+.find{font-size:clamp(20px,2.2vw,26px);font-weight:650;line-height:1.3;max-width:56ch;font-stretch:104%}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:20px}
+.cmp h3{margin-bottom:14px}
+.hrow{display:grid;grid-template-columns:110px minmax(0,1fr) 62px;gap:12px;align-items:center;margin-top:12px}
+.hrow .who{font-size:14px;font-weight:600}
+.hbar{position:relative;height:26px;background:var(--deep);border-radius:5px;overflow:hidden;display:flex}
+.hbar i{height:100%;display:block;transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.hbar i.must{background:var(--must)}.hbar i.need{background:var(--cut)}.hbar i.used{background:var(--slate)}.hbar i.usedp{background:var(--or)}
+.hv{font-size:16px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hnote{font-size:14px;color:var(--ink2);margin-top:14px}
+.veil{position:absolute;inset:-8px;background:var(--sq);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;gap:18px;z-index:3}
+.veil[hidden]{display:none}
+.veil p{font-size:clamp(20px,2.4vw,28px);font-weight:700;max-width:30ch;line-height:1.3}
+.note{font-size:14px;color:var(--ink2);margin-top:18px;max-width:80ch}
+details{margin-top:12px}
+summary{cursor:pointer;color:var(--ink2);font-size:14px;min-height:32px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:6px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--ink2);font-weight:600}
+@media(max-width:760px){.cmp{grid-template-columns:minmax(0,1fr)}.hrow{grid-template-columns:90px minmax(0,1fr) 56px}}
+
+/* Results */
+.best{color:var(--or);font-weight:750}
+/* Benchmark explorer */
+.explorer{margin-top:24px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2.4vw,28px)}
+.explorer h3{font-size:22px}
+.explorer-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 24px;align-items:end;margin-top:16px}
+.explorer select{font:inherit;color:var(--ink);width:100%;min-height:44px;padding:8px 12px;border-radius:8px;background:var(--deep);border:1px solid var(--line)}
+.explorer .chk{font-size:15px;white-space:normal}
+.explorer .chk:has(input:disabled){color:var(--mute);cursor:default}
+.explorer-content{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:24px 36px;margin-top:20px;align-items:center}
+.metric-info{color:var(--ink2);font-size:15px;margin-top:16px;min-height:1.5em}
+.score-bars{display:grid;gap:12px}
+.score-row{display:grid;grid-template-columns:minmax(108px,145px) minmax(0,1fr) 76px;gap:10px;align-items:center}
+.score-name{font-size:14px;line-height:1.3;font-weight:600}
+.score-track{height:30px;background:var(--deep);border-radius:5px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.score-fill{height:100%;display:block;transition:width .3s ease;background:var(--slate);border-radius:4px}
+.score-fill.masked{background:var(--w0)}
+.score-fill.packed{background:var(--or)}
+.score-val{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.score-axis{display:flex;justify-content:space-between;margin:4px 86px 0 155px;font-size:12px;color:var(--mute)}
+.metric-summary{border-left:1px solid var(--line);padding-left:24px}
+.metric-summary .label{font-size:14px;color:var(--ink2)}
+.metric-summary .value{font-size:clamp(32px,4vw,48px);line-height:1.12;font-weight:800;color:var(--or);font-variant-numeric:tabular-nums;margin:6px 0}
+.metric-summary .description{font-size:15px;color:var(--ink2)}
+.mask-note{font-size:14px;color:var(--ink2);margin-top:16px}
+@media(max-width:760px){.explorer-controls,.explorer-content{grid-template-columns:1fr}.metric-summary{border-left:0;border-top:1px solid var(--line);padding:16px 0 0}.score-row{grid-template-columns:minmax(94px,115px) minmax(0,1fr) 68px;gap:8px}.score-axis{margin-left:123px;margin-right:76px}}
+@media(prefers-reduced-motion:reduce){.score-fill{transition:none}}
+
+
+/* question */
+.ask{background:var(--or);color:var(--deep)}
+.ask h2{max-width:none}
+.question-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:24px}
+.question-card{border:1px solid rgba(19,26,34,.30);border-radius:12px;padding:22px;background:rgba(255,255,255,.09)}
+.qnum{display:block;font-size:13px;font-weight:750;margin-bottom:10px}
+.question-card h3{font-size:clamp(21px,2.2vw,28px);line-height:1.22;letter-spacing:-.015em;font-stretch:108%}
+.question-card .sub{font-size:16px;margin-top:12px}
+.question-card .answer{font-size:16px;margin-top:16px;padding-top:12px}
+.question-card .acts{gap:8px;margin-top:18px}
+.question-card .btn{white-space:normal;padding:9px 13px;line-height:1.3;text-align:left}
+@media(max-width:800px){.question-grid{grid-template-columns:1fr}.question-card{padding:18px}}
+.ask .sub{color:#3A2A10;font-size:19px}
+.ask .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.ask .btn{background:var(--deep);color:var(--ink);border-color:var(--deep)}
+.ask .btn:hover{background:#000}
+.ask .btn.ghost{background:transparent;color:var(--deep);border:2px solid var(--deep)}
+.ask :focus-visible{outline-color:var(--deep)}
+.answer{margin-top:24px;max-width:62ch;font-size:19px;line-height:1.5;color:#2B1F0C;border-top:2px solid rgba(19,26,34,.25);padding-top:16px}
+.answer[hidden]{display:none}
+.answer b{color:var(--deep)}
+
+/* source */
+.refs .ref{margin-top:18px;max-width:84ch;font-size:17px}
+.refs .ref span{display:block;color:var(--ink2);font-size:15px;margin-top:4px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.seg.new{animation:none}.hbar i{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="band hero" id="bench">
+ <div class="wrap">
+  <nav aria-label="Sections"><a href="#bench">How packing works</a><a href="#results">Results</a><a href="#ask">Discussion</a><a href="#scale">In-class activity</a><a href="#refs">Source</a></nav>
+  <div class="hg">
+   <div class="intro">
+    <h1>Fewer Cuts, Better Language Models</h1>
+    <p class="kicker">How Best-fit Packing keeps training documents whole</p>
+    <p class="lede">A language model trains on sequences of exactly L tokens. The standard way to fill them cuts documents into pieces. This paper packs whole documents instead, and only cuts the ones longer than L.</p>
+    <p class="cite">Ding et al., <i>Fewer Truncations Improve Language Modeling</i>, ICML 2024</p>
+   </div>
+
+   <div class="bench">
+    <section class="lane" aria-labelledby="hc">
+     <div class="lh"><h3 id="hc"><span class="key kc"></span>Standard method: concatenation</h3><p class="stat" id="cStat"></p></div>
+     <p class="how">Join all documents end to end, then cut every L tokens. The paper calls this concatenate-then-split.</p>
+     <div class="boxes" id="cBoxes"></div>
+    </section>
+    <section class="lane" aria-labelledby="hp">
+     <div class="lh"><h3 id="hp"><span class="key kp"></span>Paper’s method: Best-fit Packing</h3><p class="stat" id="pStat"></p></div>
+     <p class="how">Split only documents longer than L. Then place each piece, longest first, in the fullest sequence it fits.</p>
+     <p class="qlab" id="qlab">Pieces, longest first</p>
+     <div class="queue" id="queue"></div>
+     <div class="boxes" id="pBoxes"></div>
+     <div class="stepper">
+      <button class="btn" id="bReset" type="button">Start over</button>
+      <button class="btn" id="bBack" type="button" aria-label="Previous step">Back</button>
+      <button class="btn" id="bNext" type="button" aria-label="Next step">Next</button>
+      <button class="btn pri" id="bPlay" type="button">Play</button>
+      <span class="count" id="bCount"></span>
+     </div>
+     <p class="say" id="say" role="status" aria-live="polite"></p>
+     <pre class="pseudo" id="pseudo" aria-label="Best-fit packing pseudocode"></pre>
+     <p class="algo">The paper makes this fast at pretraining scale with a segment tree over the L possible amounts of free space, so packing N pieces takes O(N log L) time.</p>
+    </section>
+   </div>
+
+   <div class="ctrl">
+    <div class="two">
+     <div class="field"><label for="bL">Sequence length L</label><input id="bL" type="number" min="2" max="100000" inputmode="numeric"></div>
+     <div class="field"><label for="bDocs">Document lengths, in tokens</label><input id="bDocs" type="text" autocomplete="off" spellcheck="false"></div>
+    </div>
+    <div><span class="lab">Examples</span><div class="presets" id="bPre"></div></div>
+    <p class="err" id="bErr" role="alert"></p>
+    <div class="legend">
+     <span><i class="sw av"></i>Needless cut</span>
+     <span><i class="sw rq"></i>Cut in a document longer than L</span>
+     <span><i class="sw fit"></i>Sequence with room</span>
+     <span><i class="sw pick"></i>Sequence Best-fit picks</span>
+    </div>
+   </div>
+  </div>
+ </div>
+</header>
+
+
+
+<section class="band" id="results">
+ <div class="wrap">
+  <h2>Experimental Results</h2>
+  <p class="sub">Best-fit Packing improved reading comprehension, context following, and code generation. All comparisons below use a 2,048-token sequence length.</p>
+  <div class="explorer" id="benchmarkExplorer">
+   <h3>Explore the results</h3>
+   <div class="explorer-controls">
+    <div class="field"><label for="metricSelect">Choose a benchmark</label><select id="metricSelect"></select></div>
+    <label class="chk"><input type="checkbox" id="maskCompare">Include concatenation with attention masking</label>
+   </div>
+   <p class="metric-info" id="metricInfo"></p>
+   <div class="explorer-content" aria-live="polite">
+    <div>
+     <div class="score-bars" id="scoreBars" role="group" aria-label="Reported benchmark scores"></div>
+     <div class="score-axis" aria-hidden="true"><span>0</span><span id="scoreMax"></span></div>
+    </div>
+    <div class="metric-summary">
+     <p class="label" id="changeLabel"></p>
+     <p class="value" id="changeValue"></p>
+     <p class="description" id="changeDetail"></p>
+    </div>
+   </div>
+   <p class="mask-note" id="maskNote"></p>
+  </div>
+  <p class="cap">Text: 13B parameters, 500B training tokens. Code: 7B parameters, 300B training tokens. The 58.3% reduction refers specifically to undefined-name errors on MBPP.</p>
+  <p class="from">Source: <a href="https://arxiv.org/html/2404.10830#S4">Ding et al. (2024), Tables 4–7, 9 and 10</a>.</p>
+ </div>
+</section>
+
+<section class="band ask" id="ask">
+ <div class="wrap">
+  <h2>Class Discussion</h2>
+  <div class="question-grid">
+   <article class="question-card">
+    <span class="qnum">Question 1</span>
+    <h3>If most documents exceed the context limit, what would packing still improve?</h3>
+    <p class="sub">Hint: documents longer than L must be split regardless of the packing method.</p>
+    <div class="acts">
+     <button class="btn" id="loadLong" type="button">Test long documents</button>
+     <button class="btn ghost" id="showAns" type="button" aria-expanded="false" aria-controls="answer">Show explanation</button>
+    </div>
+    <p class="answer" id="answer" hidden>Best-fit cannot prevent the required cuts. It can still avoid extra cuts and pack the remaining chunks efficiently. The number of documents split may change very little when most are already longer than L.</p>
+   </article>
+   <article class="question-card">
+    <span class="qnum">Question 2</span>
+    <h3>If preserving complete documents requires more training sequences, would you prioritize document integrity or computational efficiency? Why?</h3>
+    <p class="sub">Consider Example 4: five documents of 6 tokens each and a sequence limit of 10 tokens.</p>
+    <div class="acts">
+     <button class="btn" id="loadTradeoff" type="button">Test Example 4</button>
+     <button class="btn ghost" id="showTradeoff" type="button" aria-expanded="false" aria-controls="answerTradeoff">Show explanation</button>
+    </div>
+    <p class="answer" id="answerTradeoff" hidden>Concatenation uses 3 sequences (100% utilization) and splits two documents. Best-fit uses 5 sequences (60% utilization) and keeps all five intact. The better choice depends on the importance of context and the training budget.</p>
+   </article>
+  </div>
+ </div>
+</section>
+
+<section class="band scale" id="scale">
+ <div class="wrap">
+  <h2>In-Class Activity: Compare Packing on a Dataset</h2>
+  <p class="point">Change the sequence length and typical document length. Compare how many documents are split, how many sequences are needed, and how much space is used.</p>
+  <p class="from">Simulated document lengths.</p>
+  <div class="sc">
+   <div class="field"><label for="cL">Sequence length L: <b id="cLv"></b></label><input type="range" id="cL" min="0" max="4" step="1" value="2"></div>
+   <div class="field"><label for="cM">Typical document: <b id="cMv"></b></label><input type="range" id="cM" min="0" max="1000" step="1"></div>
+   <div><label class="chk"><input type="checkbox" id="cPred">Hide results until the class predicts</label></div>
+  </div>
+  <div style="margin-top:14px"><span class="lab">Example datasets</span><div class="presets" id="cPre"></div></div>
+  <div class="results" id="cRes">
+   <p class="find" id="cFind"></p>
+   <div class="cmp">
+    <div class="panel">
+     <h3>Documents cut</h3>
+     <div class="hrow"><span class="who">Concatenation</span><div class="hbar"><i class="must" id="cMust"></i><i class="need" id="cNeed"></i></div><span class="hv" id="cCutV"></span></div>
+     <div class="hrow"><span class="who">Best-fit</span><div class="hbar"><i class="must" id="pMust"></i></div><span class="hv" id="pCutV"></span></div>
+     <div class="legend" style="margin-top:14px"><span><i class="sw" style="background:var(--must)"></i>Longer than L, must be cut</span><span><i class="sw" style="background:var(--cut)"></i>Would have fit, cut needlessly</span></div>
+    <p class="hnote" id="cutNote"></p>
+    </div>
+    <div class="panel">
+     <h3>Space used in each sequence</h3>
+     <div class="hrow"><span class="who">Concatenation</span><div class="hbar"><i class="used" id="cUsed"></i></div><span class="hv" id="cUsedV"></span></div>
+     <div class="hrow"><span class="who">Best-fit</span><div class="hbar"><i class="usedp" id="pUsed"></i></div><span class="hv" id="pUsedV"></span></div>
+     <p class="hnote" id="seqNote"></p>
+    </div>
+   </div>
+   <div class="veil" id="veil" hidden><p>Predict first: will Best-fit cut fewer documents here, and will it use the space as well?</p><button class="btn pri" id="cRev" type="button">Show results</button></div>
+  </div>
+ </div>
+</section>
+
+<footer class="band refs" id="refs">
+ <div class="wrap">
+  <h2>Source</h2>
+  <p class="ref"><a href="https://proceedings.mlr.press/v235/ding24f.html">Ding, H., Wang, Z., Paolini, G., Kumar, V., Deoras, A., Roth, D., &amp; Soatto, S. (2024). Fewer Truncations Improve Language Modeling. Proceedings of the 41st International Conference on Machine Learning (ICML), PMLR 235, 11030–11048.</a><span>Full text on <a href="https://arxiv.org/abs/2404.10830">arXiv</a>. The experimental results come from this paper.</span></p>
+ </div>
+</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const COLS=['#77B0DD','#AFCBA0','#B9A5E3','#6FCDC1','#D9C79A','#A9B7C6'];
+const fmt=n=>n.toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const letter=d=>String.fromCharCode(65+d);
+
+/* ---------- packing core ---------- */
+function concat(lens,L){
+  const bins=[],pieces=lens.map(()=>0);let cur=null;
+  lens.forEach((len,d)=>{let off=0;while(off<len){
+    if(!cur||cur.used===L){cur={used:0,segs:[]};bins.push(cur)}
+    const take=Math.min(len-off,L-cur.used);
+    cur.segs.push({d,off,len:take,at:cur.used,k:pieces[d]++});cur.used+=take;off+=take}});
+  return {bins,pieces};
+}
+function chunk(lens,L){const out=[];lens.forEach((len,d)=>{let off=0,k=0;while(off<len){const n=Math.min(L,len-off);out.push({d,off,len:n,k:k++});off+=n}});return out}
+function bestFit(lens,L){
+  const chunks=chunk(lens,L);
+  const order=chunks.slice().sort((a,b)=>b.len-a.len||a.d-b.d||a.k-b.k);
+  const bins=[],steps=[];
+  for(const c of order){
+    let pick=-1,room=Infinity;const fits=[];
+    for(let j=0;j<bins.length;j++){const f=L-bins[j].used;if(f>=c.len){fits.push(j);if(f<room){room=f;pick=j}}}
+    const opened=pick<0;if(opened){bins.push({used:0,segs:[]});pick=bins.length-1}
+    const seg={d:c.d,off:c.off,len:c.len,at:bins[pick].used,k:c.k};
+    bins[pick].segs.push(seg);bins[pick].used+=c.len;steps.push({c,fits,pick,opened,seg});
+  }
+  const pieces=lens.map(()=>0);chunks.forEach(c=>pieces[c.d]++);
+  return {bins,steps,chunks,order,pieces};
+}
+
+/* ---------- bench ---------- */
+const PRE=[{L:8,lens:[14,7,5,2,3]},{L:1000,lens:[700,500,300]},{L:1000,lens:[700,200,300]},{L:10,lens:[6,6,6,6,6]}];
+const PS=['pieces ← split each document into pieces of at most L','sort pieces from longest to shortest','sequences ← empty list','for each piece p:','    fits ← sequences with free space ≥ length(p)','    if fits is empty: open a new sequence','    else: choose the one in fits with least free space','    append p to the chosen sequence','pad remaining space; mask across document boundaries'];
+const B={L:8,lens:[14,7,5,2,3],step:0,con:null,bf:null,timer:null};
+const name=(d,k,cut)=>letter(d)+(cut?`<sub>${k+1}</sub>`:'');
+
+function segHTML(s,L,W,pieces,lens,isNew){
+  const left=s.at/L*100,w=s.len/L*100,px=w/100*W,cut=pieces[s.d]>1,cls=lens[s.d]>L?'rq':'av';
+  const lab=px>70?`${name(s.d,s.k,cut)}<span class="n">${fmt(s.len)}</span>`:px>26?name(s.d,s.k,cut):'';
+  const tl=s.off>0,tr=s.off+s.len<lens[s.d];
+  return `<div class="seg${isNew?' new':''}" style="left:calc(${left}% + 2px);width:calc(${w}% - 4px);background:${COLS[s.d%6]}" title="Document ${letter(s.d)}: tokens ${s.off+1}–${s.off+s.len} of ${lens[s.d]}">${tl?`<i class="tear l ${cls}"></i>`:''}<span>${lab}</span>${tr?`<i class="tear r ${cls}"></i>`:''}</div>`;
+}
+function rowsHTML(bins,L,W,pieces,lens,o={}){
+  if(!bins.length)return '<p class="empty">No sequences yet. They open as pieces arrive.</p>';
+  return bins.map((segs,j)=>`<div class="row"><span class="bn">${j+1}</span><div class="bin${L>40?' nogrid':''}${o.fits&&o.fits.includes(j)?' fit':''}${o.pick===j?' pick':''}" style="--L:${L}">${segs.map(s=>segHTML(s,L,W,pieces,lens,o.anim&&o.newSeg===s)).join('')}</div></div>`).join('');
+}
+function benchRender(anim){
+  const {L,lens,con,bf}=B,N=lens.length,tot=lens.reduce((a,b)=>a+b,0),W=Math.max(120,$('#cBoxes').clientWidth-28);
+  const n=bf.steps.length,last=n+2,s=B.step;
+  $('#cBoxes').innerHTML=rowsHTML(con.bins.map(b=>b.segs),L,W,con.pieces,lens);
+  const placed=s<2?0:Math.min(n,s-1),cur=s>=2&&s<=n+1?bf.steps[s-2]:null;
+  const bins=[];for(let i=0;i<placed;i++){const st=bf.steps[i];if(st.opened)bins.push([]);bins[st.pick].push(st.seg)}
+  $('#pBoxes').innerHTML=rowsHTML(bins,L,W,bf.pieces,lens,cur?{fits:cur.fits,pick:cur.pick,newSeg:cur.seg,anim}:{});
+  const list=s===0?bf.chunks:bf.order;
+  $('#qlab').textContent=s===0?'Pieces after splitting':'Pieces, longest first';
+  $('#queue').innerHTML=list.map((c,i)=>{const st=s===0?'':i<placed-(cur?1:0)?' done':cur&&i===placed-1?' now':'';return `<span class="chip${st}"><i style="background:${COLS[c.d%6]}"></i><span>${name(c.d,c.k,bf.pieces[c.d]>1)}</span>${fmt(c.len)}</span>`}).join('');
+  const stat=(bins,pieces)=>{const cut=pieces.filter(p=>p>1).length;return `<span class="hot">Documents cut <b>${cut} of ${N}</b></span><span>Sequences <b>${bins.length}</b></span><span>Space used <b>${Number((tot/(bins.length*L)*100).toFixed(2))}%</b></span>`};
+  $('#cStat').innerHTML=stat(con.bins,con.pieces);$('#pStat').innerHTML=stat(bf.bins,bf.pieces);
+  const hl=s===0?[0]:s===1?[1,2]:cur?[3,4,cur.opened?5:6,7]:[8];
+  $('#pseudo').innerHTML=PS.map((l,i)=>`<span${hl.includes(i)?' class="on"':''}>${esc(l)}</span>`).join('');
+  const longs=lens.map((x,d)=>x>L?letter(d):null).filter(Boolean);
+  let say;
+  if(s===0)say=longs.length?`Split: ${longs.join(', ')} ${longs.length>1?'are':'is'} longer than L = ${fmt(L)}, so ${longs.length>1?'they are':'it is'} cut into pieces. This is the only cutting Best-fit does.`:`No document is longer than L = ${fmt(L)}, so nothing is split.`;
+  else if(s===1)say='Sort the pieces from longest to shortest. Big pieces go first; small ones fill the gaps later.';
+  else if(cur){const c=cur.c,lab=name(c.d,c.k,bf.pieces[c.d]>1)+` (${fmt(c.len)})`;
+    say=cur.opened?`${lab} fits in no open sequence, so it starts sequence ${cur.pick+1}.`:cur.fits.length===1?`${lab} fits only in sequence ${cur.pick+1}.`:`${lab} fits in sequences ${cur.fits.map(j=>j+1).join(', ')}. Choose ${cur.pick+1}: it has the least free space left.`}
+  else say='Done. Leftover space is padded, and an attention mask keeps documents in the same sequence from seeing each other.';
+  $('#say').innerHTML=say;
+  $('#bCount').textContent=`Step ${s+1} of ${last+1}`;
+  $('#bBack').disabled=s===0;$('#bNext').disabled=s===last;
+}
+function benchLoad(){
+  const L=Math.round(+$('#bL').value),lens=$('#bDocs').value.split(/[\s,;]+/).filter(Boolean).map(Number),e=$('#bErr');
+  if(!(L>=2&&L<=100000))return e.textContent='Sequence length must be a whole number from 2 to 100,000.';
+  if(!lens.length||lens.some(x=>!Number.isInteger(x)||x<1||x>1e6))return e.textContent='Enter document lengths as whole numbers separated by commas, for example 14, 7, 5.';
+  if(lens.length>10)return e.textContent='Use at most 10 documents so every label stays readable.';
+  if(Math.ceil(lens.reduce((a,b)=>a+b,0)/L)>12)return e.textContent='That needs more than 12 sequences. Raise L or shorten the documents.';
+  const con=concat(lens,L),bf=bestFit(lens,L);
+  if(Math.max(con.bins.length,bf.bins.length)>12)return e.textContent='That needs more than 12 sequences. Raise L or shorten the documents.';
+  e.textContent='';stop();Object.assign(B,{L,lens,con,bf});B.step=bf.steps.length+2;
+  document.querySelectorAll('#bPre .btn').forEach((b,i)=>b.setAttribute('aria-pressed',PRE[i].L===L&&PRE[i].lens.join()===lens.join()));
+  benchRender(false);
+}
+function stop(){clearInterval(B.timer);B.timer=null;$('#bPlay').textContent='Play'}
+function go(d){const last=B.bf.steps.length+2;B.step=Math.max(0,Math.min(last,B.step+d));benchRender(d>0);if(B.step===last)stop()}
+$('#bPre').innerHTML=PRE.map((p,i)=>`<button class="btn" type="button" data-i="${i}" aria-pressed="false" title="L = ${p.L}; documents ${p.lens.join(', ')}">Example ${i+1}</button>`).join('');
+$('#bPre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[+b.dataset.i];$('#bL').value=p.L;$('#bDocs').value=p.lens.join(', ');benchLoad()});
+$('#bL').addEventListener('input',benchLoad);$('#bDocs').addEventListener('input',benchLoad);
+$('#bNext').addEventListener('click',()=>{stop();go(1)});$('#bBack').addEventListener('click',()=>{stop();go(-1)});
+$('#bReset').addEventListener('click',()=>{stop();B.step=0;benchRender(false)});
+$('#bPlay').addEventListener('click',()=>{if(B.timer)return stop();if(B.step>=B.bf.steps.length+2){B.step=0;benchRender(false)}$('#bPlay').textContent='Pause';B.timer=setInterval(()=>go(1),RM?1500:1100)});
+$('#bL').value=8;$('#bDocs').value='14, 7, 5, 2, 3';benchLoad();
+let bw=0;const benchRO=new ResizeObserver(()=>{const w=$('#cBoxes').clientWidth;if(w!==bw){bw=w;benchRender(false)}});benchRO.observe($('#cBoxes'));
+
+/* ---------- on a full dataset ---------- */
+const LS=[512,1024,2048,4096,8192];
+const CP=[{n:'Mostly short documents',med:450,sig:1.1},{n:'Mixed lengths',med:700,sig:1.3},{n:'Mostly long documents',med:8000,sig:.8}];
+const C={Li:2,med:450,sig:1.1,predict:false,shown:true};
+const toM=v=>Math.round(16*2**(v/1000*11)),fromM=m=>Math.round(Math.log2(m/16)/11*1000);
+function rng(seed){let s=seed;return()=>(s=s*16807%2147483647)/2147483647}
+function sample(L){const r=rng(87134),lens=[];let tot=0;
+  while(tot<100*L&&lens.length<4000){const u=r(),w=r(),z=Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*w);const x=Math.max(8,Math.min(400000,Math.round(C.med*Math.exp(C.sig*z))));lens.push(x);tot+=x}
+  return lens}
+const pc=x=>(x*100).toFixed(x>0&&x<.1?1:0)+'%';
+function scaleRender(){
+  const L=LS[C.Li],lens=sample(L),N=lens.length,tot=lens.reduce((a,b)=>a+b,0),con=concat(lens,L),bf=bestFit(lens,L);
+  const docC=con.pieces.filter(p=>p>1).length,nLong=lens.filter(x=>x>L).length,needless=docC-nLong;
+  const uC=tot/(con.bins.length*L),uP=tot/(bf.bins.length*L),db=bf.bins.length-con.bins.length;
+  $('#cLv').textContent=fmt(L)+' tokens';$('#cMv').textContent=`about ${fmt(C.med)} tokens`;
+  document.querySelectorAll('#cPre .btn').forEach((b,i)=>b.setAttribute('aria-pressed',CP[i].med===C.med&&CP[i].sig===C.sig));
+  $('#cMust').style.width=nLong/N*100+'%';$('#cNeed').style.width=needless/N*100+'%';$('#pMust').style.width=nLong/N*100+'%';
+  $('#cCutV').textContent=pc(docC/N);$('#pCutV').textContent=pc(nLong/N);
+  const totalCuts=p=>p.reduce((sum,n)=>sum+Math.max(0,n-1),0);
+  const cutsC=totalCuts(con.pieces),cutsP=totalCuts(bf.pieces);
+  $('#cutNote').textContent=`Total cuts (including repeated cuts within long documents): ${fmt(cutsC)} with concatenation, ${fmt(cutsP)} with Best-fit.`;
+  $('#cUsed').style.width=uC*100+'%';$('#pUsed').style.width=uP*100+'%';
+  $('#cUsedV').textContent=(uC*100).toFixed(1)+'%';$('#pUsedV').textContent=(uP*100).toFixed(1)+'%';
+  $('#seqNote').textContent=db===0?`Both need ${fmt(con.bins.length)} sequences.`:`Best-fit needs ${db} more sequence${db>1?'s':''} (${fmt(bf.bins.length)} vs ${fmt(con.bins.length)}).`;
+  $('#cFind').textContent=`Concatenation cuts ${pc(docC/N)} of documents. Best-fit cuts ${nLong?`only the ${pc(nLong/N)} that are longer than L`:'none'}. Space used: ${(uC*100).toFixed(1)}% with concatenation, ${(uP*100).toFixed(1)}% with Best-fit.`;
+  $('#veil').hidden=!(C.predict&&!C.shown);
+}
+let raf=0;const changed=()=>{if(C.predict)C.shown=false;cancelAnimationFrame(raf);raf=requestAnimationFrame(scaleRender)};
+$('#cPre').innerHTML=CP.map((p,i)=>`<button class="btn" type="button" data-i="${i}">${p.n}</button>`).join('');
+$('#cPre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=CP[+b.dataset.i];C.med=p.med;C.sig=p.sig;$('#cM').value=fromM(p.med);changed()});
+$('#cL').addEventListener('input',e=>{C.Li=+e.target.value;changed()});
+$('#cM').addEventListener('input',e=>{C.med=toM(+e.target.value);changed()});
+$('#cPred').addEventListener('change',e=>{C.predict=e.target.checked;C.shown=!C.predict;scaleRender()});
+$('#cRev').addEventListener('click',()=>{C.shown=true;scaleRender()});
+$('#cM').value=fromM(C.med);scaleRender();
+
+/* ---------- measured benchmark explorer ---------- */
+const METRICS=[
+ {name:'Reading comprehension',desc:'Answer questions using a passage. Higher is better.',a:46.71,b:48.92,m:47.92,unit:'%',max:100},
+ {name:'MemoTrap: context following',desc:'Follow the prompt rather than a memorized answer. Higher is better.',a:35.58,b:41.56,unit:'%',max:100},
+ {name:'HumanEval: code Pass@1',desc:'How often one generated code solution passes the tests. Higher is better.',a:17.54,b:18.32,unit:'%',max:100},
+ {name:'MBPP: undefined-name errors',desc:'Share of generated programs containing an undefined name. Lower is better.',a:9.52,b:3.97,unit:'%',max:10,lower:true},
+ {name:'Context following (average)',desc:'Average score on NQ-Swap and MemoTrap. Higher is better.',a:40.60,b:46.30,m:42.41,unit:'%',max:100},
+ {name:'Natural language inference',desc:'Understand whether statements support or contradict one another. Higher is better.',a:49.26,b:52.31,m:50.35,unit:'%',max:100},
+ {name:'Summarization (ROUGE-2)',desc:'Overlap of consecutive word pairs with reference summaries. Higher is better.',a:12.16,b:13.14,m:11.79,unit:'',max:100},
+ {name:'Commonsense and closed-book QA',desc:'Answer questions using learned knowledge. Higher is better.',a:64.38,b:64.84,m:64.77,unit:'%',max:100},
+ {name:'HumanEval: undefined-name errors',desc:'Share of generated programs containing an undefined name. Lower is better.',a:5.10,b:2.41,unit:'%',max:10,lower:true},
+ {name:'Validation perplexity',desc:'How well the model predicts held-out text. Lower is better.',a:9.64,b:9.53,m:9.53,unit:'',max:12,lower:true}
+];
+const metricSelect=$('#metricSelect'),maskCompare=$('#maskCompare');
+metricSelect.innerHTML='<optgroup label="Results from the presentation">'+METRICS.slice(0,4).map((d,i)=>`<option value="${i}">${esc(d.name)}</option>`).join('')+'</optgroup><optgroup label="Additional paper results">'+METRICS.slice(4).map((d,i)=>`<option value="${i+4}">${esc(d.name)}</option>`).join('')+'</optgroup>';
+function metricRender(){
+ const d=METRICS[+metricSelect.value],available=d.m!==undefined;
+ maskCompare.disabled=!available;if(!available)maskCompare.checked=false;
+ const showMask=available&&maskCompare.checked,baseline=showMask?d.m:d.a,delta=d.b-baseline,relative=delta/baseline*100;
+ const number=v=>v.toFixed(2)+d.unit;
+ const signed=(v,decimals)=>`${v>0?'+':v<0?'−':''}${Math.abs(v).toFixed(decimals)}`;
+ const rows=[['Concatenation',d.a,'']];if(showMask)rows.push(['Concatenation + masking',d.m,'masked']);rows.push(['Best-fit + masking',d.b,'packed']);
+ $('#metricInfo').textContent=d.desc;
+ $('#scoreBars').innerHTML=rows.map(([label,v,cl])=>`<div class="score-row"><span class="score-name">${label}</span><div class="score-track" aria-hidden="true"><i class="score-fill ${cl}" style="width:${v/d.max*100}%"></i></div><span class="score-val ${cl==='packed'?'best':''}">${number(v)}</span></div>`).join('');
+ $('#scoreMax').textContent=d.max+d.unit;
+ $('#changeLabel').textContent=showMask?'Change with masking held constant':'Relative change vs. concatenation';
+ $('#changeValue').textContent=signed(relative,1)+'%';
+ $('#changeDetail').textContent=`${number(baseline)} → ${number(d.b)} (${signed(delta,2)} ${d.unit==='%'?'percentage points':'points'}). ${Math.abs(delta)<1e-8?'No change.':(d.lower?delta<0:delta>0)?'Best-fit improves this metric.':'Best-fit performs worse on this metric.'}`;
+ $('#maskNote').textContent=showMask?'Both masked runs block attention across documents. Comparing these two isolates the effect of packing in the reported experiment.':available?'The main comparison changes both packing and attention masking. Include the masked baseline to see how much packing adds on its own.':'A masking-only score is not available in the reported results for this individual metric. The comparison changes both packing and attention masking.';
+}
+metricSelect.addEventListener('change',metricRender);maskCompare.addEventListener('change',metricRender);metricRender();
+
+/* ---------- question ---------- */
+$('#loadLong').addEventListener('click',()=>{const p=CP[2];C.med=p.med;C.sig=p.sig;C.Li=2;$('#cL').value=2;$('#cM').value=fromM(p.med);C.predict=true;C.shown=false;$('#cPred').checked=true;scaleRender();$('#scale').scrollIntoView({behavior:RM?'auto':'smooth'})});
+function bindAnswer(button,answer){$(button).addEventListener('click',e=>{const a=$(answer),open=a.hidden;a.hidden=!open;e.currentTarget.setAttribute('aria-expanded',open);e.currentTarget.textContent=open?'Hide explanation':'Show explanation'})}
+bindAnswer('#showAns','#answer');
+bindAnswer('#showTradeoff','#answerTradeoff');
+$('#loadTradeoff').addEventListener('click',()=>{ $('#bPre button[data-i="3"]').click();$('#bench').scrollIntoView({behavior:RM?'auto':'smooth'}) });
+
+
+}
+</script>
+</body>
+</html>
